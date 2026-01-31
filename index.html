@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MT5 Account Monitor</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .account-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .info-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .info-card h3 {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        .info-card .value {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .info-card.profit {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .info-card.loss {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .trades-table {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+
+        tr:hover {
+            background: #f5f5f5;
+        }
+
+        .profit-text {
+            color: #38ef7d;
+            font-weight: bold;
+        }
+
+        .loss-text {
+            color: #f45c43;
+            font-weight: bold;
+        }
+
+        .buy {
+            color: #38ef7d;
+        }
+
+        .sell {
+            color: #f45c43;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .controls h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status.open {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.closed {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        @media (max-width: 768px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .account-info {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .refresh-time {
+            text-align: center;
+            color: #666;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 MT5 Account Monitor</h1>
+            <p>Theo dõi tài khoản giao dịch MT5 real-time</p>
+            
+            <div class="account-info">
+                <div class="info-card">
+                    <h3>Số tài khoản</h3>
+                    <div class="value" id="accountNumber">-</div>
+                </div>
+                <div class="info-card">
+                    <h3>Số dư</h3>
+                    <div class="value" id="balance">$0.00</div>
+                </div>
+                <div class="info-card">
+                    <h3>Equity</h3>
+                    <div class="value" id="equity">$0.00</div>
+                </div>
+                <div class="info-card profit" id="profitCard">
+                    <h3>Lãi/Lỗ</h3>
+                    <div class="value" id="profitLoss">$0.00</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <h3>🔧 Cấu hình kết nối MT5</h3>
+            <div class="form-group">
+                <label>MT5 API URL (hoặc file JSON):</label>
+                <input type="text" id="apiUrl" placeholder="https://your-server.com/api/mt5 hoặc data.json">
+            </div>
+            <div class="form-group">
+                <label>Số tài khoản MT5:</label>
+                <input type="text" id="accountInput" placeholder="12345678">
+            </div>
+            <div class="form-group">
+                <label>Thời gian cập nhật (giây):</label>
+                <select id="refreshInterval">
+                    <option value="5">5 giây</option>
+                    <option value="10" selected>10 giây</option>
+                    <option value="30">30 giây</option>
+                    <option value="60">60 giây</option>
+                </select>
+            </div>
+            <button onclick="connectMT5()">🔌 Kết nối MT5</button>
+            <button onclick="loadDemoData()">📝 Load dữ liệu mẫu</button>
+            <div class="refresh-time" id="lastUpdate">Chưa cập nhật</div>
+        </div>
+
+        <div class="content-grid">
+            <div class="card">
+                <h2>📈 Biểu đồ lãi/lỗ theo thời gian</h2>
+                <div class="chart-container">
+                    <canvas id="profitChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📊 Phân bổ giao dịch</h2>
+                <div class="chart-container">
+                    <canvas id="tradeDistribution"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📜 Lịch sử giao dịch</h2>
+            <div class="trades-table">
+                <table id="tradesTable">
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Thời gian</th>
+                            <th>Cặp tiền</th>
+                            <th>Loại</th>
+                            <th>Khối lượng</th>
+                            <th>Giá mở</th>
+                            <th>Giá đóng</th>
+                            <th>Lãi/Lỗ</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tradesBody">
+                        <tr>
+                            <td colspan="9" style="text-align: center; padding: 30px;">
+                                Chưa có dữ liệu giao dịch
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let profitChart, distributionChart;
+        let updateInterval;
+        let accountData = {
+            account: '-',
+            balance: 0,
+            equity: 0,
+            profit: 0,
+            trades: [],
+            profitHistory: []
+        };
+
+        // Khởi tạo biểu đồ
+        function initCharts() {
+            const ctxProfit = document.getElementById('profitChart').getContext('2d');
+            profitChart = new Chart(ctxProfit, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Lãi/Lỗ ($)',
+                        data: [],
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+
+            const ctxDist = document.getElementById('tradeDistribution').getContext('2d');
+            distributionChart = new Chart(ctxDist, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Thắng', 'Thua'],
+                    datasets: [{
+                        data: [0, 0],
+                        backgroundColor: ['#38ef7d', '#f45c43']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Cập nhật giao diện
+        function updateUI() {
+            document.getElementById('accountNumber').textContent = accountData.account;
+            document.getElementById('balance').textContent = '$' + accountData.balance.toFixed(2);
+            document.getElementById('equity').textContent = '$' + accountData.equity.toFixed(2);
+            
+            const profitLoss = accountData.profit;
+            const profitCard = document.getElementById('profitCard');
+            document.getElementById('profitLoss').textContent = '$' + profitLoss.toFixed(2);
+            
+            if (profitLoss >= 0) {
+                profitCard.className = 'info-card profit';
+            } else {
+                profitCard.className = 'info-card loss';
+            }
+
+            // Cập nhật bảng giao dịch
+            updateTradesTable();
+
+            // Cập nhật biểu đồ
+            updateCharts();
+
+            // Cập nhật thời gian
+            const now = new Date();
+            document.getElementById('lastUpdate').textContent = 
+                'Cập nhật lần cuối: ' + now.toLocaleTimeString('vi-VN');
+        }
+
+        function updateTradesTable() {
+            const tbody = document.getElementById('tradesBody');
+            
+            if (accountData.trades.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">Chưa có dữ liệu giao dịch</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = accountData.trades.map(trade => `
+                <tr>
+                    <td>${trade.ticket}</td>
+                    <td>${trade.time}</td>
+                    <td><strong>${trade.symbol}</strong></td>
+                    <td class="${trade.type.toLowerCase()}">${trade.type}</td>
+                    <td>${trade.volume}</td>
+                    <td>${trade.openPrice}</td>
+                    <td>${trade.closePrice || '-'}</td>
+                    <td class="${trade.profit >= 0 ? 'profit-text' : 'loss-text'}">
+                        $${trade.profit.toFixed(2)}
+                    </td>
+                    <td><span class="status ${trade.status.toLowerCase()}">${trade.status}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function updateCharts() {
+            // Cập nhật biểu đồ lãi/lỗ
+            if (accountData.profitHistory.length > 0) {
+                profitChart.data.labels = accountData.profitHistory.map(h => h.time);
+                profitChart.data.datasets[0].data = accountData.profitHistory.map(h => h.profit);
+                profitChart.update();
+            }
+
+            // Cập nhật biểu đồ phân bổ
+            const wins = accountData.trades.filter(t => t.profit > 0).length;
+            const losses = accountData.trades.filter(t => t.profit < 0).length;
+            distributionChart.data.datasets[0].data = [wins, losses];
+            distributionChart.update();
+        }
+
+        // Kết nối MT5
+        async function connectMT5() {
+            const apiUrl = document.getElementById('apiUrl').value;
+            const accountNum = document.getElementById('accountInput').value;
+            
+            if (!apiUrl) {
+                alert('Vui lòng nhập MT5 API URL hoặc file JSON');
+                return;
+            }
+
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                
+                accountData = data;
+                updateUI();
+
+                // Thiết lập cập nhật tự động
+                const interval = parseInt(document.getElementById('refreshInterval').value) * 1000;
+                if (updateInterval) clearInterval(updateInterval);
+                updateInterval = setInterval(() => connectMT5(), interval);
+
+                alert('Kết nối thành công!');
+            } catch (error) {
+                alert('Lỗi kết nối: ' + error.message);
+                console.error(error);
+            }
+        }
+
+        // Load dữ liệu mẫu
+        function loadDemoData() {
+            accountData = {
+                account: '12345678',
+                balance: 10000,
+                equity: 10250,
+                profit: 250,
+                trades: [
+                    {
+                        ticket: '1001',
+                        time: '2025-01-31 08:30:00',
+                        symbol: 'EURUSD',
+                        type: 'BUY',
+                        volume: '0.10',
+                        openPrice: '1.0850',
+                        closePrice: '1.0875',
+                        profit: 25,
+                        status: 'CLOSED'
+                    },
+                    {
+                        ticket: '1002',
+                        time: '2025-01-31 09:15:00',
+                        symbol: 'GBPUSD',
+                        type: 'SELL',
+                        volume: '0.20',
+                        openPrice: '1.2650',
+                        closePrice: '1.2625',
+                        profit: 50,
+                        status: 'CLOSED'
+                    },
+                    {
+                        ticket: '1003',
+                        time: '2025-01-31 10:00:00',
+                        symbol: 'USDJPY',
+                        type: 'BUY',
+                        volume: '0.15',
+                        openPrice: '148.50',
+                        closePrice: '148.30',
+                        profit: -30,
+                        status: 'CLOSED'
+                    },
+                    {
+                        ticket: '1004',
+                        time: '2025-01-31 11:30:00',
+                        symbol: 'EURUSD',
+                        type: 'BUY',
+                        volume: '0.25',
+                        openPrice: '1.0860',
+                        closePrice: null,
+                        profit: 62.5,
+                        status: 'OPEN'
+                    },
+                    {
+                        ticket: '1005',
+                        time: '2025-01-31 12:00:00',
+                        symbol: 'XAUUSD',
+                        type: 'SELL',
+                        volume: '0.05',
+                        openPrice: '2025.50',
+                        closePrice: '2020.00',
+                        profit: 27.5,
+                        status: 'CLOSED'
+                    }
+                ],
+                profitHistory: [
+                    { time: '08:00', profit: 0 },
+                    { time: '09:00', profit: 25 },
+                    { time: '10:00', profit: 75 },
+                    { time: '11:00', profit: 45 },
+                    { time: '12:00', profit: 135 },
+                    { time: '13:00', profit: 162.5 },
+                    { time: '14:00', profit: 250 }
+                ]
+            };
+
+            updateUI();
+        }
+
+        // Khởi tạo khi trang load
+        window.onload = function() {
+            initCharts();
+            loadDemoData(); // Load dữ liệu mẫu mặc định
+        };
+    </script>
+</body>
+</html>
